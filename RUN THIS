@@ -1,0 +1,15 @@
+Get-WinEvent -FilterHashtable @{
+    LogName='System'
+    Id=1001,46,161
+} -ErrorAction SilentlyContinue |
+Where-Object {
+    $_.ProviderName -match 'WER-SystemErrorReporting|BugCheck|volmgr'
+} | Select-Object -First 15 |
+Format-List TimeCreated,Id,ProviderName,Message
+
+Get-ChildItem C:\Windows\Minidump -ErrorAction SilentlyContinue |
+Sort-Object LastWriteTime -Descending |
+Select-Object Name,LastWriteTime,Length
+
+Get-Item C:\Windows\MEMORY.DMP -ErrorAction SilentlyContinue |
+Select-Object Name,LastWriteTime,Length

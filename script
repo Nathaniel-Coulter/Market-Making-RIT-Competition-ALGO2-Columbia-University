@@ -1,0 +1,49 @@
+Write-Host "`n=== LAPTOP MODEL ===" -ForegroundColor Cyan
+Get-CimInstance Win32_ComputerSystem |
+    Format-List Manufacturer,Model
+
+Write-Host "`n=== CPU ===" -ForegroundColor Cyan
+Get-CimInstance Win32_Processor |
+    Format-List Name,NumberOfCores,NumberOfLogicalProcessors
+
+Write-Host "`n=== PCIe ROOT PORT 12 ===" -ForegroundColor Cyan
+
+$devices = Get-PnpDevice -PresentOnly
+$ports = $devices | Where-Object {
+    $_.InstanceId -like 'PCI\VEN_8086&DEV_9D1B*'
+}
+
+foreach ($port in $ports) {
+    $port | Format-List FriendlyName,Status
+
+    $children = (Get-PnpDeviceProperty `
+        -InstanceId $port.InstanceId `
+        -KeyName 'DEVPKEY_Device_Children').Data
+
+    Write-Host "CONNECTED DEVICES:" -ForegroundColor Yellow
+
+    $devices | Where-Object {
+        $_.InstanceId -in $children
+    } | Format-Table Class,FriendlyName,Status -AutoSize
+}
+
+Write-Host "`n=== LAST HARDWARE ERROR ===" -ForegroundColor Cyan
+
+Get-WinEvent -FilterHashtable @{
+    LogName='System'
+    ProviderName='Microsoft-Windows-WHEA-Logger'
+    Id=17
+} -MaxEvents 1 | Format-List TimeCreated,Message
+
+Write-Host "`n=== LAST UNEXPECTED SHUTDOWN ===" -ForegroundColor Cyan
+
+Get-WinEvent -FilterHashtable @{
+    LogName='System'
+    ProviderName='EventLog'
+    Id=6008
+} -MaxEvents 1 | Format-List TimeCreated,Message
+
+Write-Host "`n=== STORAGE ===" -ForegroundColor Cyan
+
+Get-PhysicalDisk |
+    Format-Table FriendlyName,MediaType,HealthStatus -AutoSize
